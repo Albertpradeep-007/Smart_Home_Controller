@@ -1,0 +1,24 @@
+# QuestaSim / ModelSim generated files
+work/
+transcript
+*.wlf
+*.vstf
+*.ucdb
+*.cr.mti
+*.mpf
+*.vcd
+*.dbg
+covhtmlreport/
+qrun.out/
+
+# Hydra generated local database
+hydra.db
+hydra.db-*
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+~$*
