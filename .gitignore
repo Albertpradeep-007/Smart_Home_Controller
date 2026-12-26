@@ -6,6 +6,7 @@ transcript
 *.ucdb
 *.cr.mti
 *.mpf
+modelsim.ini
 *.vcd
 *.dbg
 covhtmlreport/
