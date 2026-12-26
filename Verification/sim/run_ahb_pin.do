@@ -12,6 +12,6 @@ vlib work
 vmap work work
 
 # Compile with SystemVerilog-2012 and coverage instrumentation ready
-vlog -sv -mfcu +acc -cover bcefst -f ahb_pin.f
+vlog -sv -mfcu +acc -cover bcefst -f shac_envs.f ../tb/tests/test_all_gens.sv
 
-echo "=== Compile completed for AHB-Lite & PIN environments ==="
+echo "=== Compile completed — run on licensed vsim: vsim -c work.test_all_gens -do \"run -all; quit -f\" ==="
