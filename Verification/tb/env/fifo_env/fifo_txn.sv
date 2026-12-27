@@ -1,56 +1,49 @@
-//------------------------------------------------------------------------------
-// File        : fifo_txn.sv
-// Project     : Smart Home Alarm Controller (SHAC) - Verification
-// Environment : fifo_env
-// Simulator   : QuestaSim-64 10.6c (SystemVerilog-2012)
-// Description : Asynchronous Event FIFO transaction class matching
-//               Verification Plan Sec 8.4.
-//------------------------------------------------------------------------------
+//====================================================================
+// File        : fifo_txn.sv   (env/fifo_env)
+// Description : One observed read of the event FIFO registers.
+// Note        : PASSIVE block - nothing here ever drives a signal.
+// Needs       : alarm_cfg_pkg (EVENT_FIFO_DEPTH) visible in the including package.
+//====================================================================
+
+// Register addresses (spec 7.1). Assumes the slave base address is 0.
+localparam logic [31:0] EVT_ADDR_STATUS = 32'h0000_002C;
+localparam logic [31:0] EVT_ADDR_DATA   = 32'h0000_0030;
+
+// EVENT_STATUS bit positions. Spec 7.7 calls these "recommended fields",
+// so CONFIRM them with the design team.
+localparam int EVT_ST_EMPTY    = 0;
+localparam int EVT_ST_FULL     = 1;
+localparam int EVT_ST_OVERFLOW = 2;
+localparam int EVT_ST_AVAIL    = 3;
+localparam int EVT_ST_CNT_LO   = 8;    // EVENT_COUNT is optional in the spec
+localparam int EVT_ST_CNT_HI   = 15;
+
+typedef enum {FIFO_STATUS_RD, FIFO_DATA_RD} fifo_kind_e;
+
 class fifo_txn;
+  fifo_kind_e  kind;          // which register was read
+  logic [31:0] data;          // raw value returned on HRDATA
+  bit          resp_error;    // HRESP was ERROR for this read
+  time         sample_time;   // simulation time of the sample
 
-  //----------------------------------------------------------------------------
-  // FIFO fields
-  //----------------------------------------------------------------------------
-  logic [EVENT_WIDTH-1:0] event_data;   // Stored/read event payload
-  bit                     is_write;     // 1 = WRITE (wr_clk), 0 = READ (rd_clk)
-  logic                   full;         // FIFO full flag at sample time
-  logic                   empty;        // FIFO empty flag at sample time
-  time                    timestamp;    // Observation timestamp
-  int unsigned            reset_epoch;  // Increments on each FIFO reset
+  // Decoded EVENT_STATUS fields (valid only when kind == FIFO_STATUS_RD)
+  bit          empty, full, overflow, available;
+  int unsigned count;
 
-  //----------------------------------------------------------------------------
-  // Constructor
-  //----------------------------------------------------------------------------
-  function new();
-    this.event_data  = '0;
-    this.is_write    = 1'b0;
-    this.full        = 1'b0;
-    this.empty       = 1'b1;
-    this.timestamp   = 0;
-    this.reset_epoch = 0;
+  function void decode_status();
+    empty     = data[EVT_ST_EMPTY];
+    full      = data[EVT_ST_FULL];
+    overflow  = data[EVT_ST_OVERFLOW];
+    available = data[EVT_ST_AVAIL];
+    count     = data[EVT_ST_CNT_HI:EVT_ST_CNT_LO];
   endfunction
 
-  //----------------------------------------------------------------------------
-  // Deep copy helper
-  //----------------------------------------------------------------------------
-  function fifo_txn copy();
-    fifo_txn tr = new();
-    tr.event_data  = this.event_data;
-    tr.is_write    = this.is_write;
-    tr.full        = this.full;
-    tr.empty       = this.empty;
-    tr.timestamp   = this.timestamp;
-    tr.reset_epoch = this.reset_epoch;
-    return tr;
+  function void print(string tag = "");
+    if (kind == FIFO_STATUS_RD)
+      $display("%s t=%0t STATUS=0x%08h empty=%0b full=%0b overflow=%0b avail=%0b count=%0d",
+               tag, sample_time, data, empty, full, overflow, available, count);
+    else
+      $display("%s t=%0t EVENT_DATA=0x%08h resp_error=%0b",
+               tag, sample_time, data, resp_error);
   endfunction
-
-  //----------------------------------------------------------------------------
-  // Debug print helper
-  //----------------------------------------------------------------------------
-  function void display(string tag = "FIFO_TXN");
-    $display("[%0t] [%s] %s data=0x%08h full=%0b empty=%0b epoch=%0d",
-             $time, tag, is_write ? "WR" : "RD",
-             event_data, full, empty, reset_epoch);
-  endfunction
-
-endclass : fifo_txn
+endclass

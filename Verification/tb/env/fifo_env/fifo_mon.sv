@@ -1,138 +1,91 @@
-//------------------------------------------------------------------------------
-// File        : fifo_mon.sv
-// Project     : Smart Home Alarm Controller (SHAC) - Verification
-// Environment : fifo_env
-// Simulator   : QuestaSim-64 10.6c (SystemVerilog-2012)
-// Description : Dual-clock Passive Event FIFO Monitor (Verification Plan Sec 8.5).
-//               Observes writes in wr_clk (sys_clk) and reads in rd_clk (HCLK).
-//               Flags overflow/underflow attempts and tracks reset epochs.
-//------------------------------------------------------------------------------
+//====================================================================
+// File        : fifo_mon.sv   (env/fifo_env)
+// Description : PASSIVE event-FIFO monitor.
+//               The FIFO is inside the DUT and has no pins, so we watch
+//               the AHB bus and capture every COMPLETED read of
+//               EVENT_STATUS (0x02C) and EVENT_DATA (0x030).
+//               Also runs checks that need no reference model.
+// Order       : fifo_txn.sv must be compiled/included before this file.
+//====================================================================
 class fifo_mon;
+  virtual ahb_if        vif;       // we only ever READ through mon_cb
+  mailbox #(fifo_txn)   mon2sb;    // to the event scoreboard
 
-  virtual fifo_mon_if #(EVENT_WIDTH).MON vif;
+  bit check_avail = 1;             // set 0 if the DUT has no EVENT_AVAILABLE bit
 
-  mailbox #(fifo_txn) fifo_wr2ref;
-  mailbox #(fifo_txn) fifo_rd2scb;
-  mailbox #(fifo_txn) fifo2global_scb;
+  // Counters for the end-of-test report.
+  int unsigned status_reads = 0, data_reads = 0, errors = 0;
 
-  int unsigned        wr_epoch;
-  int unsigned        rd_epoch;
-  int unsigned        wr_count;
-  int unsigned        rd_count;
-  int unsigned        ovf_attempt_count;
-  int unsigned        udf_attempt_count;
+  // The AHB address phase waiting for its data phase.
+  local bit          pend_valid = 0;
+  local logic [31:0] pend_addr;
+  local bit          pend_write;
 
-  //----------------------------------------------------------------------------
-  // Constructor
-  //----------------------------------------------------------------------------
-  function new(virtual fifo_mon_if #(EVENT_WIDTH).MON vif,
-               mailbox #(fifo_txn) fifo_wr2ref,
-               mailbox #(fifo_txn) fifo_rd2scb,
-               mailbox #(fifo_txn) fifo2global_scb = null);
-    this.vif               = vif;
-    this.fifo_wr2ref       = fifo_wr2ref;
-    this.fifo_rd2scb       = fifo_rd2scb;
-    this.fifo2global_scb   = fifo2global_scb;
-    this.wr_epoch          = 0;
-    this.rd_epoch          = 0;
-    this.wr_count          = 0;
-    this.rd_count          = 0;
-    this.ovf_attempt_count = 0;
-    this.udf_attempt_count = 0;
+  function new(virtual ahb_if vif, mailbox #(fifo_txn) m);
+    this.vif    = vif;
+    this.mon2sb = m;
   endfunction
 
-  //----------------------------------------------------------------------------
-  // Write-domain monitor (sys_clk)
-  //----------------------------------------------------------------------------
-  task mon_writes();
-    fifo_txn tr;
-    bit      in_reset;
-
-    in_reset = 1'b1;
-
-    forever begin
-      @(vif.wr_mon_cb);
-
-      if (!vif.wr_mon_cb.wr_reset_n) begin
-        if (!in_reset) begin
-          wr_epoch++;
-          in_reset = 1'b1;
-        end
-        continue;
-      end
-      in_reset = 1'b0;
-
-      if (vif.wr_mon_cb.wr_en === 1'b1) begin
-        if (vif.wr_mon_cb.full === 1'b1) begin
-          ovf_attempt_count++;
-          $display("[%0t] [FIFO_MON] Write ignored while FULL (overflow check) data=0x%08h",
-                   $time, vif.wr_mon_cb.wr_data);
-        end else begin
-          tr             = new();
-          tr.event_data  = vif.wr_mon_cb.wr_data;
-          tr.is_write    = 1'b1;
-          tr.full        = vif.wr_mon_cb.full;
-          tr.empty       = 1'b0;
-          tr.timestamp   = $time;
-          tr.reset_epoch = wr_epoch;
-          wr_count++;
-          tr.display("FIFO_MON_WR");
-          if (fifo_wr2ref != null) fifo_wr2ref.put(tr.copy());
-        end
-      end
-    end
-  endtask
-
-  //----------------------------------------------------------------------------
-  // Read-domain monitor (HCLK)
-  //----------------------------------------------------------------------------
-  task mon_reads();
-    fifo_txn tr;
-    bit      in_reset;
-
-    in_reset = 1'b1;
-
-    forever begin
-      @(vif.rd_mon_cb);
-
-      if (!vif.rd_mon_cb.rd_reset_n) begin
-        if (!in_reset) begin
-          rd_epoch++;
-          in_reset = 1'b1;
-        end
-        continue;
-      end
-      in_reset = 1'b0;
-
-      if (vif.rd_mon_cb.rd_en === 1'b1) begin
-        if (vif.rd_mon_cb.empty === 1'b1) begin
-          udf_attempt_count++;
-          $display("[%0t] [FIFO_MON] Read ignored while EMPTY (underflow check)", $time);
-        end else begin
-          tr             = new();
-          tr.event_data  = vif.rd_mon_cb.rd_data;
-          tr.is_write    = 1'b0;
-          tr.full        = 1'b0;
-          tr.empty       = vif.rd_mon_cb.empty;
-          tr.timestamp   = $time;
-          tr.reset_epoch = rd_epoch;
-          rd_count++;
-          tr.display("FIFO_MON_RD");
-          if (fifo_rd2scb     != null) fifo_rd2scb.put(tr.copy());
-          if (fifo2global_scb != null) fifo2global_scb.put(tr.copy());
-        end
-      end
-    end
-  endtask
-
-  //----------------------------------------------------------------------------
-  // Run both write and read monitors concurrently
-  //----------------------------------------------------------------------------
   task run();
-    fork
-      mon_writes();
-      mon_reads();
-    join
+    forever begin
+      @(vif.mon_cb);                       // sample just before each HCLK edge
+      if (!vif.HRESETn) begin
+        pend_valid = 0;                    // reset aborts any transfer
+      end
+      else if (vif.mon_cb.HREADY) begin    // bus is ready: phases advance
+        if (pend_valid && !pend_write)     // a read finishes its data phase now
+          complete();
+        // capture the NEW address phase (NONSEQ or SEQ = HTRANS[1] is 1)
+        pend_valid = vif.mon_cb.HSEL && vif.mon_cb.HTRANS[1];
+        pend_addr  = vif.mon_cb.HADDR;
+        pend_write = vif.mon_cb.HWRITE;
+      end
+    end
   endtask
 
-endclass : fifo_mon
+  // A read whose data phase just completed. Keep only the FIFO registers.
+  local function void complete();
+    fifo_txn t;
+    if (pend_addr != EVT_ADDR_STATUS && pend_addr != EVT_ADDR_DATA) return;
+
+    t = new();
+    t.kind        = (pend_addr == EVT_ADDR_STATUS) ? FIFO_STATUS_RD : FIFO_DATA_RD;
+    t.data        = vif.mon_cb.HRDATA;
+    t.resp_error  = vif.mon_cb.HRESP;
+    t.sample_time = $time;
+
+    if ($isunknown(t.data)) begin
+      $error("fifo_mon: X/Z on HRDATA while reading %s", t.kind.name());
+      errors++;
+    end
+
+    if (t.kind == FIFO_STATUS_RD) begin
+      status_reads++;
+      t.decode_status();
+      check_status(t);
+    end
+    else
+      data_reads++;
+
+    mon2sb.put(t);
+  endfunction
+
+  // Checks that need no reference model: the status bits must agree.
+  local function void check_status(fifo_txn t);
+    if (t.empty && t.full) begin
+      $error("fifo_mon: FIFO_EMPTY and FIFO_FULL both set"); errors++;
+    end
+    if (check_avail && (t.empty == t.available)) begin
+      $error("fifo_mon: EMPTY=%0b but EVENT_AVAILABLE=%0b (must be opposite)",
+             t.empty, t.available);
+      errors++;
+    end
+    if (t.count > EVENT_FIFO_DEPTH) begin
+      $error("fifo_mon: EVENT_COUNT %0d exceeds depth %0d", t.count, EVENT_FIFO_DEPTH);
+      errors++;
+    end
+    if (t.empty && t.count != 0) begin
+      $error("fifo_mon: FIFO_EMPTY but EVENT_COUNT=%0d", t.count); errors++;
+    end
+  endfunction
+endclass
