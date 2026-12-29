@@ -1,19 +1,16 @@
 //------------------------------------------------------------------------------
 // File        : fifo_env.sv
 // Project     : Smart Home Alarm Controller (SHAC) - Verification
-// Environment : fifo_env (passive)
-// Simulator   : QuestaSim-64 10.6c (SystemVerilog-2012)
-// Description : Passive Event FIFO Verification Environment container
-//               (Verification Plan Sec 8.2, 8.5, 8.6).
+// Environment : fifo_env (passive, AHB-observed)
+// Description : Passive Event FIFO environment container wrapping Jasmeen's
+//               AHB-based fifo_mon / fifo_txn with fifo_ref and fifo_scb.
 //------------------------------------------------------------------------------
 class fifo_env;
 
-  virtual fifo_mon_if #(EVENT_WIDTH).MON vif;
+  virtual ahb_if      vif;
 
-  // Local mailboxes (Verification Plan Sec 8.5)
-  mailbox #(fifo_txn) fifo_wr2ref;
-  mailbox #(fifo_txn) fifo_ref2scb;
-  mailbox #(fifo_txn) fifo_rd2scb;
+  // Local mailbox (fifo_mon -> fifo_scb)
+  mailbox #(fifo_txn) mon2sb;
 
   // Optional global mailbox
   mailbox #(fifo_txn) fifo2global_scb;
@@ -23,30 +20,20 @@ class fifo_env;
   fifo_ref ref_model;
   fifo_scb scb;
 
-  //----------------------------------------------------------------------------
-  // Constructor
-  //----------------------------------------------------------------------------
-  function new(virtual fifo_mon_if #(EVENT_WIDTH).MON vif,
+  function new(virtual ahb_if      vif,
                mailbox #(fifo_txn) fifo2global_scb = null);
     this.vif             = vif;
     this.fifo2global_scb = fifo2global_scb;
 
-    fifo_wr2ref  = new();
-    fifo_ref2scb = new();
-    fifo_rd2scb  = new();
-
-    mon       = new(vif, fifo_wr2ref, fifo_rd2scb, fifo2global_scb);
-    ref_model = new(fifo_wr2ref, fifo_ref2scb);
-    scb       = new(fifo_rd2scb, fifo_ref2scb);
+    mon2sb    = new();
+    ref_model = new();
+    mon       = new(vif, mon2sb);
+    scb       = new(mon2sb, ref_model, fifo2global_scb);
   endfunction
 
-  //----------------------------------------------------------------------------
-  // Start passive environment components
-  //----------------------------------------------------------------------------
   task start_bg();
     fork
       mon.run();
-      ref_model.run();
       scb.run();
     join_none
   endtask
@@ -55,11 +42,8 @@ class fifo_env;
     start_bg();
   endtask
 
-  //----------------------------------------------------------------------------
-  // Print local scoreboard report
-  //----------------------------------------------------------------------------
   function void report();
-    scb.report();
+    scb.report(mon.errors);
   endfunction
 
 endclass : fifo_env

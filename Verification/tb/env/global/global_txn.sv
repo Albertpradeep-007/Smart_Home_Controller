@@ -43,7 +43,18 @@ class global_txn;
     tr.timestamp   = this.timestamp;
     if (this.ahb_tr   != null) tr.ahb_tr   = this.ahb_tr.copy();
     if (this.alarm_tr != null) tr.alarm_tr = this.alarm_tr.copy();
-    if (this.fifo_tr  != null) tr.fifo_tr  = this.fifo_tr.copy();
+    if (this.fifo_tr  != null) begin
+      tr.fifo_tr             = new();
+      tr.fifo_tr.kind        = this.fifo_tr.kind;
+      tr.fifo_tr.data        = this.fifo_tr.data;
+      tr.fifo_tr.resp_error  = this.fifo_tr.resp_error;
+      tr.fifo_tr.sample_time = this.fifo_tr.sample_time;
+      tr.fifo_tr.empty       = this.fifo_tr.empty;
+      tr.fifo_tr.full        = this.fifo_tr.full;
+      tr.fifo_tr.overflow    = this.fifo_tr.overflow;
+      tr.fifo_tr.available   = this.fifo_tr.available;
+      tr.fifo_tr.count       = this.fifo_tr.count;
+    end
     if (this.irq_tr   != null) tr.irq_tr   = this.irq_tr.copy();
     return tr;
   endfunction

@@ -47,6 +47,8 @@ class ahb_ref;
     regs[REG_IRQ_STATUS]     = 32'h0;
     regs[REG_IRQ_ENABLE]     = 32'h0;
     regs[REG_VERSION]        = 32'h0;
+    for (int i = 0; i < NUM_ZONE_TYPE_REGS; i++)
+      regs[REG_ZONE_TYPE_0 + 32'(4*i)] = 32'h0;
   endfunction
 
   //----------------------------------------------------------------------------

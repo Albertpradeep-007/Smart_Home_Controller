@@ -116,8 +116,25 @@ package shac_defs_pkg;
   localparam logic [31:0] REG_VERSION        = 32'h03C; // RO
 
   // Proposed/TBD offsets to confirm with RTL team (Spec Sec 7.1 & 7.6)
-  // localparam logic [31:0] REG_ZONE_TYPE_0 = 32'h040;
-  // localparam logic [31:0] REG_LOCKOUT_DUR = 32'h044;
+  // ASSUMPTION (spec Sec 7.1/7.6 only says "additional registers shall be added"):
+  // zone-type words start at 0x040, 3 bits per zone packed contiguously.
+  // Confirm with the RTL team; change here and every test follows.
+  localparam logic [31:0] REG_ZONE_TYPE_0 = 32'h040;
+  localparam int ZONE_TYPES_PER_WORD  = 10;   // 3 bits per zone -> 10 zones per 32-bit word (ASSUMPTION)
+  localparam int NUM_ZONE_TYPE_REGS   = (NUM_ZONES + ZONE_TYPES_PER_WORD - 1) / ZONE_TYPES_PER_WORD;
+
+  // ASSUMPTIONS the spec leaves open (tests read them from here):
+  localparam int PIN_LOCKOUT_THRESHOLD   = 3;   // consecutive wrong PINs that lock the keypad
+  localparam int ALARM_STATUS_REASON_LSB = 0;   // ALARM_STATUS[2:0] holds alarm_reason_e
+  localparam int TB_SYS_CLK_FREQ_HZ      = TIMER_TICK_HZ;   // sim-only: 1 timer tick = 1 sys_clk
+
+  // Default zone map used by the tests (one zone of each kind)
+  localparam int ZN_ENTRY  = 0;
+  localparam int ZN_PERIM  = 1;
+  localparam int ZN_MOTION = 2;
+  localparam int ZN_FIRE   = 3;
+  localparam int ZN_PANIC  = 4;
+  localparam int ZN_UNUSED = 5;
 
   //----------------------------------------------------------------------------
   // CONTROL Register Command Bits (0x000, Spec Section 7.2)

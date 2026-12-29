@@ -1,18 +1,26 @@
 # QuestaSim / ModelSim generated files
 work/
 transcript
+transcript*
 *.wlf
+wlft*
 *.vstf
+vsim_stacktrace.vstf
 *.ucdb
+*.qdb
 *.cr.mti
 *.mpf
 modelsim.ini
+questa.ini
 *.vcd
 *.dbg
+*.log
 covhtmlreport/
 qrun.out/
 
-# Hydra generated local database
+# Hydra generated local files & database
+hydra.yaml
+**/hydra.yaml
 hydra.db
 hydra.db-*
 

@@ -76,9 +76,9 @@ class global_scb;
       ahb_evt_rd_q.get(ahb_tr);
       fifo2global_scb.get(fifo_tr);
 
-      if (ahb_tr.rdata !== fifo_tr.event_data) begin
+      if (ahb_tr.rdata !== fifo_tr.data) begin
         $error("[GLOBAL_SCB] EVENT_DATA MISMATCH: AHB(0x030)=0x%08h != FIFO rd_data=0x%08h",
-               ahb_tr.rdata, fifo_tr.event_data);
+               ahb_tr.rdata, fifo_tr.data);
         fifo_ahb_error++;
         error_count++;
         passed = 1'b0;

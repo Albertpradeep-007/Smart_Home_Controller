@@ -27,4 +27,4 @@
 ../tb/env/fifo_env/fifo_env_pkg.sv
 ../tb/env/irq_env/irq_env_pkg.sv
 ../tb/env/global/global_env_pkg.sv
-../tb/top/home_alarm_top.sv
+../../Design/home_alarm_top.sv
