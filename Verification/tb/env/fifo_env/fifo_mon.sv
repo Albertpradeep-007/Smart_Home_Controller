@@ -44,7 +44,7 @@ class fifo_mon;
   endtask
 
   // A read whose data phase just completed. Keep only the FIFO registers.
-  local function void complete();
+  local task complete();
     fifo_txn t;
     if (pend_addr != EVT_ADDR_STATUS && pend_addr != EVT_ADDR_DATA) return;
 
@@ -68,7 +68,7 @@ class fifo_mon;
       data_reads++;
 
     mon2sb.put(t);
-  endfunction
+  endtask
 
   // Checks that need no reference model: the status bits must agree.
   local function void check_status(fifo_txn t);
