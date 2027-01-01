@@ -65,6 +65,10 @@ class ahb_drv;
     forever begin
       ahb_gen2drv.get(cur_tr);
 
+      // Align to HCLK edge before driving address phase so clocking-block
+      // output skew never gets overwritten before the DUT samples HSEL=1.
+      @(vif.drv_cb);
+
       // Process chain of back-to-back transactions without idle bubbles
       forever begin
         if (!vif.HRESETn) begin

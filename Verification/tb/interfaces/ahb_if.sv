@@ -10,6 +10,8 @@ interface ahb_if (
   input logic HCLK,
   input logic HRESETn
 );
+  timeunit 1ns;
+  timeprecision 1ps;
 
   //----------------------------------------------------------------------------
   // AHB-Lite Signals (matching home_alarm_top.sv v1.1)

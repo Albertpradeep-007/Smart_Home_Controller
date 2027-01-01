@@ -14,6 +14,8 @@ interface sensor_if #(
   input logic sensor_clk,
   input logic sensor_reset_n
 );
+  timeunit 1ns;
+  timeprecision 1ps;
 
   //----------------------------------------------------------------------------
   // Physical sensor bus (active-high, asynchronous)

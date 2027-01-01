@@ -11,6 +11,8 @@ interface pin_if #(
   input logic sys_clk,
   input logic sys_reset_n
 );
+  timeunit 1ns;
+  timeprecision 1ps;
 
   //----------------------------------------------------------------------------
   // Keypad PIN Signals

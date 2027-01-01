@@ -1,0 +1,45 @@
+SMART HOME ALARM CONTROLLER – RTL BUG REFERENCE
+
+1. alarm_regs.sv (L101–102)
+Bug: Entry and exit delay registers are swapped.
+Caught By: AHB_03, TMR_04, TMR_05
+Fix: Correct the assignments: ADDR_ENTRY_DELAY → entry_cfg; ADDR_EXIT_DELAY → exit_cfg.
+
+2. pin_auth.sv (L18)
+Bug: Off-by-one PIN lockout. System locks on the 4th wrong attempt instead of the 3rd.
+Caught By: PIN_04
+Fix: Compare failed == (fail_limit - 8'd1).
+
+3. zone_manager.sv (L17–19)
+Bug: Bypassed perimeter zones can still trigger an alarm.
+Caught By: SEN_07
+Fix: Add !bypass_mask[i] to the perim_active condition.
+
+4. zone_manager.sv (L20–21)
+Bug: Motion detection is active even in ARMED_STAY mode.
+Caught By: FSM_07
+Fix: Gate motion_active[i] with away_mode.
+
+5. irq_ctrl.sv (L14)
+Bug: Clearing one IRQ clears all pending IRQ bits.
+Caught By: AHB_11, IRQ_10
+Fix: Use status & ~sw_clear.
+
+6. irq_ctrl.sv (L14)
+Bug: Writing the IRQ mask incorrectly clears sticky interrupt status.
+Caught By: IRQ_08
+Fix: Remove the mask term from the status update.
+
+7. alarm_fsm.sv (L27)
+Bug: Simultaneous FIRE and PANIC prevents the panic event from being latched.
+Caught By: FSM_11
+Fix: Remove the fire_active condition from panic_set.
+
+8. toggle_pulse_sync.sv (L13)
+Bug: Only rising toggle transitions are detected; falling transitions are missed.
+Caught By: Code Review
+Fix: Replace synced & ~previous with synced ^ previous.
+
+--------------------------------------------------
+TOTAL RTL BUGS: 8
+--------------------------------------------------

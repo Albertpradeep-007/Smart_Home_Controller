@@ -1,0 +1,37 @@
+//==============================================================================
+// Spec 1.2a Register Map (from Design/rtl/rtl/alarm_pkg.sv & alarm_regs.sv)
+//   Offset       RTL Name            TB Name              Access       Notes / Bits
+//   0x000        ADDR_CONTROL        REG_CONTROL          RW/Cmd       [0]arm_stay [1]arm_away [2]disarm [3]clr_alarm [4]clr_fault (one-hot), [31:16]sw_pin
+//   0x004        ADDR_STATUS         REG_STATUS           RO           [2:0]state [3]alarm [4]entry_tmr [5]exit_tmr [6]locked [7]|faults
+//   0x008        ADDR_ENTRY_DELAY    REG_ENTRY_DELAY      RW(DISARMED) [23:0] rst=20*TICK_HZ  (BUG: writes exit_cfg!)
+//   0x00C        ADDR_EXIT_DELAY     REG_EXIT_DELAY       RW(DISARMED) [23:0] rst=30*TICK_HZ  (BUG: writes entry_cfg!)
+//   0x010        ADDR_DURATION       REG_ALARM_DURATION   RW(DISARMED) [23:0] rst=0 (continuous)
+//   0x014        ADDR_PIN            REG_PIN_CONFIG       RW(DISARMED) [15:0] rst=16'h1234
+//   0x018        ADDR_ENABLE         REG_ZONE_ENABLE      RW(DISARMED) [N-1:0] rst='1
+//   0x01C        ADDR_BYPASS         REG_ZONE_BYPASS      RW(DISARMED) [N-1:0] rst=0 (no FIRE/PANIC bypass)
+//   0x020        ADDR_ZONE_STATUS    REG_ZONE_STATUS      RO           [N-1:0] debounced levels
+//   0x024        ADDR_FAULT          REG_ZONE_FAULT       RO           [N-1:0] latched faults
+//   0x028        ADDR_ALARM_STATUS   REG_ALARM_STATUS     RO           [2:0]reason [7:3]zone [8]fire [9]panic [10]alarm_active
+//   0x02C        ADDR_EVENT_STATUS   REG_EVENT_STATUS     RO           Event FIFO empty/full/overflow/avail
+//   0x030        ADDR_EVENT_DATA     REG_EVENT_DATA       RO           Event FIFO pop
+//   0x034        ADDR_IRQ_STATUS     REG_IRQ_STATUS       RW1C         [5:0] irq status
+//   0x038        ADDR_IRQ_MASK       REG_IRQ_ENABLE       RW           [5:0] irq mask
+//   0x03C        ADDR_VERSION        REG_VERSION          RO           32'h0001_0200
+//   0x040        ADDR_LOCK           (ADDR_LOCK)          RW(DISARMED) [23:0] rst=60*TICK_HZ
+//   0x044        ADDR_FAIL_LIMIT     (ADDR_FAIL_LIMIT)    RW(DISARMED) 1..255, rst=3
+//   0x100+4*i    ADDR_ZONE_TYPE[i]   (ADDR_ZONE_TYPE)     RW(DISARMED) 0=UNUSED 1=ENTRY 2=PERIM 3=MOTION 4=FIRE 5=PANIC
+//
+//   FSM States: 0=DISARMED 1=EXIT_DELAY 2=ARMED_STAY 3=ARMED_AWAY 4=ENTRY_DELAY 5=ALARM 6=FAULT
+//==============================================================================
+
+
+
+
+| Value | `zone_type[i]` (`0x100 + 4*i`) | `reported_reason` (`REG_ALARM_STATUS[2:0]`) |
+| --- | --- | --- |
+| `0` | `UNUSED` | `NONE` |
+| `1` | `ENTRY` | `ENTRY_TIMEOUT` |
+| `2` | `PERIMETER` | `MOTION` |
+| `3` | `MOTION` | `PERIMETER` |
+| `4` | `FIRE` | `PANIC` |
+| `5` | `PANIC` | `FIRE` |
